@@ -106,3 +106,35 @@ def verify_csrf_token(*, secret: str, user_id: int, token: str) -> bool:
         return int(raw.decode("ascii")) == user_id
     except (ValueError, UnicodeDecodeError):
         return False
+
+
+# ---------------------------------------------------------------------------
+# Route-level verification helpers
+# ---------------------------------------------------------------------------
+
+
+async def verify_bearer_key(*, db, authorization: str | None):
+    """Return the api_key row if the Bearer token is valid, else None.
+
+    Side-effect on success: updates last_used_at on the matched key.
+    """
+    if not authorization:
+        return None
+    scheme, _, raw = authorization.partition(" ")
+    if scheme.lower() != "bearer" or not raw:
+        return None
+    row = await db.get_api_key_by_hash(hash_api_key(raw.strip()))
+    if row is None:
+        return None
+    await db.touch_api_key_last_used(row["id"])
+    return row
+
+
+async def verify_session_cookie(*, db, secret: str, cookie: str | None):
+    """Return the user row if the session cookie is valid, else None."""
+    if not cookie:
+        return None
+    user_id = verify_session(secret=secret, token=cookie)
+    if user_id is None:
+        return None
+    return await db.get_user_by_id(user_id)
