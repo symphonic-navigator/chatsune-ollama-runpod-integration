@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Config — CORI{% endblock %}
+{% block body %}
+{% include "partials/nav.html" %}
+<main>
+  <h1>Shutdown &amp; RunPod</h1>
+  <form method="post" action="/admin/config">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Idle shutdown (minutes, 0 = disabled)
+      <input type="number" name="shutdown_after_minutes" min="0"
+             value="{{ settings.shutdown_after_minutes }}"></label>
+    <label>RunPod Pod ID
+      <input name="runpod_pod_id" value="{{ settings.runpod_pod_id or '' }}"></label>
+    <label>RunPod API key
+      <input type="password" name="runpod_api_key"
+             value="{{ settings.runpod_api_key or '' }}"
+             autocomplete="new-password"></label>
+    <button type="submit">Save</button>
+  </form>
+</main>
+{% endblock %}
