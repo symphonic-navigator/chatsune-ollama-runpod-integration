@@ -43,10 +43,6 @@ async def watchdog_tick(
             pod_id=resolved.runpod_pod_id,
             api_key=resolved.runpod_api_key,
         )
-        await db.set_config_value(
-            "stopped_at",
-            datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        )
     except RunPodError as exc:
         log.error("RunPod stop failed: %s", exc)
 
