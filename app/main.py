@@ -43,6 +43,9 @@ def create_app(*, db: Database | None = None) -> FastAPI:
 
     app = FastAPI(title="Chatsune CORI Gateway", lifespan=lifespan)
 
+    from app.routers import setup as setup_router
+    app.include_router(setup_router.router)
+
     if STATIC_DIR.exists():
         app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 

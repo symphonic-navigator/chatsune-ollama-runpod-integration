@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Set up admin — CORI{% endblock %}
+{% block body %}
+<main class="card">
+  <h1>First-run setup</h1>
+  <p>Create the single admin account. This page disappears afterwards.</p>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <form method="post" action="/setup">
+    <label>Username<input type="text" name="username" required autofocus></label>
+    <label>Password<input type="password" name="password" minlength="8" required></label>
+    <button type="submit">Create admin</button>
+  </form>
+</main>
+{% endblock %}
