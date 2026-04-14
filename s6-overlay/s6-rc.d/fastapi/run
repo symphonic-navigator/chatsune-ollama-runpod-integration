@@ -1,6 +1,8 @@
 #!/command/execlineb -P
 with-contenv
 fdmove -c 2 1
+foreground { echo "[fastapi] waiting for ollama" }
+foreground { sh -c "until curl -fsS http://127.0.0.1:11434/ >/dev/null 2>&1; do sleep 0.5; done" }
 foreground { echo "[fastapi] starting" }
 cd /app
 uv run uvicorn app.main:app --host 0.0.0.0 --port ${PORT} --proxy-headers --forwarded-allow-ips *
