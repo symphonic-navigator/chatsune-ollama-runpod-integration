@@ -48,7 +48,7 @@ async def test_config_save_writes_db(client, db):
     assert await db.get_config_value("runpod_api_key") == "rk-secret"
 
 
-async def test_config_empty_clears_value(client, db):
+async def test_config_empty_does_not_clear_existing(client, db):
     await _login(client, db)
     await db.set_config_value("runpod_pod_id", "old")
     csrf = await _csrf(client)
@@ -61,4 +61,31 @@ async def test_config_empty_clears_value(client, db):
             "runpod_api_key": "",
         },
     )
+    assert await db.get_config_value("runpod_pod_id") == "old"
+
+
+async def test_config_explicit_clear_removes_value(client, db):
+    await _login(client, db)
+    await db.set_config_value("runpod_pod_id", "old")
+    await db.set_config_value("runpod_api_key", "rk-old")
+    csrf = await _csrf(client)
+    await client.post(
+        "/admin/config",
+        data={
+            "csrf_token": csrf,
+            "shutdown_after_minutes": "15",
+            "runpod_pod_id": "",
+            "runpod_api_key": "",
+            "clear_runpod_pod_id": "1",
+            "clear_runpod_api_key": "1",
+        },
+    )
     assert await db.get_config_value("runpod_pod_id") is None
+    assert await db.get_config_value("runpod_api_key") is None
+
+
+async def test_config_form_does_not_render_api_key_value(client, db):
+    await _login(client, db)
+    await db.set_config_value("runpod_api_key", "super-secret-token-xyz")
+    resp = await client.get("/admin/config")
+    assert "super-secret-token-xyz" not in resp.text

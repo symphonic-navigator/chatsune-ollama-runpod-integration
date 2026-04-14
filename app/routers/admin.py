@@ -304,6 +304,8 @@ async def config_save(
     shutdown_after_minutes: int = Form(15),
     runpod_pod_id: str = Form(""),
     runpod_api_key: str = Form(""),
+    clear_runpod_pod_id: bool = Form(False),
+    clear_runpod_api_key: bool = Form(False),
     cori_session: str | None = Cookie(
         default=None, alias=SESSION_COOKIE_NAME
     ),
@@ -314,12 +316,18 @@ async def config_save(
     await db.set_config_value(
         "shutdown_after_minutes", str(max(shutdown_after_minutes, 0))
     )
-    for key, value in (
-        ("runpod_pod_id", runpod_pod_id.strip()),
-        ("runpod_api_key", runpod_api_key.strip()),
-    ):
-        if value:
-            await db.set_config_value(key, value)
-        else:
-            await db.delete_config_value(key)
+
+    pod_id = runpod_pod_id.strip()
+    if pod_id:
+        await db.set_config_value("runpod_pod_id", pod_id)
+    elif clear_runpod_pod_id:
+        await db.delete_config_value("runpod_pod_id")
+    # else: blank submission with no clear flag — keep existing value
+
+    api_key = runpod_api_key.strip()
+    if api_key:
+        await db.set_config_value("runpod_api_key", api_key)
+    elif clear_runpod_api_key:
+        await db.delete_config_value("runpod_api_key")
+
     return RedirectResponse("/admin/config", status_code=303)

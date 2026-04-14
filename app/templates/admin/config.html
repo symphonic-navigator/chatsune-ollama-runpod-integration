@@ -10,11 +10,28 @@
       <input type="number" name="shutdown_after_minutes" min="0"
              value="{{ settings.shutdown_after_minutes }}"></label>
     <label>RunPod Pod ID
-      <input name="runpod_pod_id" value="{{ settings.runpod_pod_id or '' }}"></label>
+      <input name="runpod_pod_id" value=""
+             placeholder="{% if settings.runpod_pod_id %}{{ settings.runpod_pod_id }}{% else %}not set{% endif %}"></label>
+    {% if settings.runpod_pod_id %}
+    <p>
+      <label>
+        <input type="checkbox" name="clear_runpod_pod_id" value="1">
+        Clear stored RunPod Pod ID
+      </label>
+    </p>
+    {% endif %}
     <label>RunPod API key
-      <input type="password" name="runpod_api_key"
-             value="{{ settings.runpod_api_key or '' }}"
+      <input type="password" name="runpod_api_key" value=""
+             placeholder="{% if settings.runpod_api_key %}stored — leave blank to keep, or enter new value{% else %}not set{% endif %}"
              autocomplete="new-password"></label>
+    {% if settings.runpod_api_key %}
+    <p>
+      <label>
+        <input type="checkbox" name="clear_runpod_api_key" value="1">
+        Clear stored RunPod API key
+      </label>
+    </p>
+    {% endif %}
     <button type="submit">Save</button>
   </form>
 </main>
