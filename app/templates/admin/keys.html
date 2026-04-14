@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}API keys — CORI{% endblock %}
+{% block body %}
+{% include "partials/nav.html" %}
+<main>
+  <h1>API keys</h1>
+
+  {% if fresh_key %}
+  <section class="card">
+    <h2>New key — copy it now</h2>
+    <p>This is the only time the full key will ever be shown.</p>
+    <p class="key-display">{{ fresh_key }}</p>
+  </section>
+  {% endif %}
+
+  <section>
+    <h2>Generate key</h2>
+    <form method="post" action="/admin/keys">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>Label
+        <input name="name" placeholder="Chatsune prod" required></label>
+      <button type="submit">Generate</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Existing keys</h2>
+    {% if not keys %}
+      <p>No keys yet.</p>
+    {% else %}
+    <table>
+      <thead><tr><th>Name</th><th>Prefix</th><th>Created</th>
+      <th>Last used</th><th></th></tr></thead>
+      <tbody>
+      {% for k in keys %}
+        <tr>
+          <td>{{ k.name }}</td>
+          <td><code>{{ k.key_prefix }}</code></td>
+          <td>{{ k.created_at }}</td>
+          <td>{{ k.last_used_at or "never" }}</td>
+          <td>
+            <form method="post" action="/admin/keys/{{ k.id }}/delete"
+                  onsubmit="return confirm('Delete this key?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button type="submit">Delete</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}
