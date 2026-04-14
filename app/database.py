@@ -48,6 +48,13 @@ class Database:
             os.makedirs(parent, exist_ok=True)
         self.conn = await aiosqlite.connect(self.path)
         self.conn.row_factory = aiosqlite.Row
+        # WAL allows concurrent reads while writes are in progress — important
+        # because watchdog, proxy, and admin all share one connection.
+        await self.conn.execute("PRAGMA journal_mode=WAL")
+        await self.conn.execute("PRAGMA synchronous=NORMAL")
+        # Avoid spurious SQLITE_BUSY under contention from concurrent coroutines.
+        await self.conn.execute("PRAGMA busy_timeout=5000")
+        await self.conn.execute("PRAGMA foreign_keys=ON")
         await self.conn.executescript(SCHEMA)
         await self.conn.commit()
 
