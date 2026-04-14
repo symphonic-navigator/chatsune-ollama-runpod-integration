@@ -52,6 +52,9 @@ def create_app(*, db: Database | None = None) -> FastAPI:
     from app.routers import status as status_router
     app.include_router(status_router.router)
 
+    from app.routers import admin as admin_router
+    app.include_router(admin_router.router)
+
     if STATIC_DIR.exists():
         app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 

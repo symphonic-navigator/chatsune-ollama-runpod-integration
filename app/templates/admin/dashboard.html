@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — CORI{% endblock %}
+{% block body %}
+{% include "partials/nav.html" %}
+<main>
+  <h1>Dashboard</h1>
+  <table>
+    <tr><th>Ollama</th>
+        <td><span class="pill">{{ "running" if ollama_running else "down" }}</span></td></tr>
+    <tr><th>Last inference</th><td>{{ last_inference_at or "never" }}</td></tr>
+    <tr><th>Idle</th><td>{{ idle_seconds }} s</td></tr>
+    <tr><th>Auto-shutdown</th>
+        <td>
+          {% if shutdown_after_minutes == 0 or not runpod_configured %}
+            disabled
+          {% else %}
+            in {{ shutdown_in_seconds }} s
+            (after {{ shutdown_after_minutes }} min idle)
+          {% endif %}
+        </td></tr>
+  </table>
+</main>
+{% endblock %}
