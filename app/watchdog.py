@@ -11,13 +11,17 @@ from app.runpod import RunPodError, stop_pod
 log = logging.getLogger("cori.watchdog")
 
 
-async def watchdog_tick(*, db, settings: Settings) -> None:
+async def watchdog_tick(
+    *, db, settings: Settings, active_inferences: int = 0
+) -> None:
     resolved = await settings.resolved(db)
 
     if not (resolved.runpod_pod_id and resolved.runpod_api_key):
         return
     if resolved.shutdown_after_minutes <= 0:
         return
+    if active_inferences > 0:
+        return  # never stop the pod while a stream is in flight
 
     last = await db.get_config_value("last_inference_at")
     if last is None:
@@ -48,11 +52,16 @@ async def watchdog_tick(*, db, settings: Settings) -> None:
 
 
 async def watchdog_loop(
-    *, db, settings: Settings, interval_seconds: int = 60
+    *, db, settings: Settings, app=None, interval_seconds: int = 60
 ) -> None:
     while True:
         try:
-            await watchdog_tick(db=db, settings=settings)
+            inflight = (
+                getattr(app.state, "active_inferences", 0) if app else 0
+            )
+            await watchdog_tick(
+                db=db, settings=settings, active_inferences=inflight
+            )
         except Exception:
             log.exception("watchdog_tick raised")
         await asyncio.sleep(interval_seconds)

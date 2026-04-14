@@ -41,6 +41,9 @@ async def proxy(
     inference = _is_inference(path)
     if inference:
         await db.set_config_value("last_inference_at", _now_iso())
+        request.app.state.active_inferences = (
+            getattr(request.app.state, "active_inferences", 0) + 1
+        )
 
     url = f"{OLLAMA_BASE_URL}/api/{path}"
     body = await request.body()
@@ -67,6 +70,9 @@ async def proxy(
             await client.aclose()
             if inference:
                 await db.set_config_value("last_inference_at", _now_iso())
+                request.app.state.active_inferences = max(
+                    request.app.state.active_inferences - 1, 0
+                )
 
     return StreamingResponse(
         body_iter(),

@@ -72,3 +72,25 @@ async def test_tick_handles_never_used_pod(db):
     with patch("app.watchdog.stop_pod", stop):
         await watchdog_tick(db=db, settings=settings)
     stop.assert_not_awaited()
+
+
+async def test_tick_skips_when_inference_in_flight(db):
+    """Even if idle threshold exceeded, an active stream blocks shutdown."""
+    from datetime import datetime, timezone
+    with freeze_time("2026-04-14 12:00:00"):
+        await db.set_config_value(
+            "last_inference_at",
+            datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        )
+    settings = Settings(
+        shutdown_after_minutes=10,
+        runpod_pod_id="pod-xyz",
+        runpod_api_key="rk",
+    )
+    stop = AsyncMock()
+    with freeze_time("2026-04-14 12:30:00"):  # 30 min idle, far above threshold
+        with patch("app.watchdog.stop_pod", stop):
+            await watchdog_tick(
+                db=db, settings=settings, active_inferences=1
+            )
+    stop.assert_not_awaited()
