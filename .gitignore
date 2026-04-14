@@ -21,6 +21,11 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
+# Secrets
+.env
+.env.*
+!.env.example
+
 # Obsidian state (vault settings are kept)
 obsidian/.obsidian/workspace*.json
 obsidian/.obsidian/cache
