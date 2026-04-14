@@ -23,6 +23,7 @@ dev = [
     "respx>=0.22",
     "freezegun>=1.5",
     "httpx>=0.28",
+    "asgi-lifespan>=2.1.0",
 ]
 
 [tool.pytest.ini_options]
