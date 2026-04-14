@@ -73,13 +73,13 @@ class Database:
         await self.conn.commit()
         return cursor.lastrowid
 
-    async def get_user_by_username(self, username: str):
+    async def get_user_by_username(self, username: str) -> aiosqlite.Row | None:
         cursor = await self.conn.execute(
             "SELECT * FROM users WHERE username = ?", (username,)
         )
         return await cursor.fetchone()
 
-    async def get_user_by_id(self, user_id: int):
+    async def get_user_by_id(self, user_id: int) -> aiosqlite.Row | None:
         cursor = await self.conn.execute(
             "SELECT * FROM users WHERE id = ?", (user_id,)
         )
@@ -100,13 +100,13 @@ class Database:
         await self.conn.commit()
         return cursor.lastrowid
 
-    async def list_api_keys(self) -> list:
+    async def list_api_keys(self) -> list[aiosqlite.Row]:
         cursor = await self.conn.execute(
             "SELECT * FROM api_keys ORDER BY created_at DESC"
         )
         return list(await cursor.fetchall())
 
-    async def get_api_key_by_hash(self, key_hash: str):
+    async def get_api_key_by_hash(self, key_hash: str) -> aiosqlite.Row | None:
         cursor = await self.conn.execute(
             "SELECT * FROM api_keys WHERE key_hash = ?", (key_hash,)
         )
