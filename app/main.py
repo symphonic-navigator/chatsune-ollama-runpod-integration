@@ -35,9 +35,19 @@ def create_app(*, db: Database | None = None) -> FastAPI:
             app.state.db
         )
         app.state.templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+
+        from app.watchdog import watchdog_loop
+        watchdog_task = asyncio.create_task(
+            watchdog_loop(db=app.state.db, settings=settings)
+        )
         try:
             yield
         finally:
+            watchdog_task.cancel()
+            try:
+                await watchdog_task
+            except (asyncio.CancelledError, Exception):
+                pass
             if owned_db:
                 await app.state.db.close()
 
