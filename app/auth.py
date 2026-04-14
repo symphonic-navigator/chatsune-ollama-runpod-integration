@@ -19,7 +19,7 @@ def verify_password(hashed: str, plain: str) -> bool:
     try:
         _hasher.verify(hashed, plain)
         return True
-    except (VerifyMismatchError, InvalidHashError, Exception):
+    except (VerifyMismatchError, InvalidHashError):
         return False
 
 
