@@ -27,8 +27,12 @@ def test_session_wrong_secret_rejects():
 
 def test_session_tampered_rejects():
     token = sign_session(secret="x" * 40, user_id=42)
-    tampered = token[:-1] + ("A" if token[-1] != "A" else "B")
-    assert verify_session(secret="x" * 40, token=tampered) is None
+    # Truncate the signature — guaranteed invalid, no probabilistic collision.
+    assert verify_session(secret="x" * 40, token=token[:-4]) is None
+    # Splice in a different payload but keep the original signature.
+    payload, _, sig = token.partition(".")
+    other_payload = sign_session(secret="x" * 40, user_id=99).split(".", 1)[0]
+    assert verify_session(secret="x" * 40, token=f"{other_payload}.{sig}") is None
 
 
 def test_session_expires():
