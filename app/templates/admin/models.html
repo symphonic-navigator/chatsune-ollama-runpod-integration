@@ -27,7 +27,7 @@
           <td>{{ "%.2f GB"|format((m.size or 0) / 1073741824) }}</td>
           <td>{{ m.modified_at }}</td>
           <td>
-            <form method="post" action="/admin/models/{{ m.name }}/delete"
+            <form method="post" action="/admin/models/{{ m.name | urlencode }}/delete"
                   onsubmit="return confirm('Delete {{ m.name }}?');">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
               <button>Delete</button>
