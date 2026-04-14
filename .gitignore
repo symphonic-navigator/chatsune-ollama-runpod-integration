@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+
+# uv
+.uv-cache/
+
+# Runtime
+/workspace/
+*.db
+*.db-journal
+
+# Editors
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Obsidian state (vault settings are kept)
+obsidian/.obsidian/workspace*.json
+obsidian/.obsidian/cache
