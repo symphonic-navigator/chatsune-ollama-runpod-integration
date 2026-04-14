@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Models — CORI{% endblock %}
+{% block body %}
+{% include "partials/nav.html" %}
+<main>
+  <h1>Models</h1>
+
+  <section>
+    <h2>Pull model</h2>
+    <form id="pull-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>Name <input name="name" placeholder="llama3" required></label>
+      <button type="submit">Pull</button>
+    </form>
+    <pre id="pull-progress" hidden></pre>
+  </section>
+
+  <section>
+    <h2>Installed</h2>
+    {% if not models %}<p>No models installed.</p>{% else %}
+    <table>
+      <thead><tr><th>Name</th><th>Size</th><th>Modified</th><th></th></tr></thead>
+      <tbody>
+      {% for m in models %}
+        <tr>
+          <td>{{ m.name }}</td>
+          <td>{{ "%.2f GB"|format((m.size or 0) / 1073741824) }}</td>
+          <td>{{ m.modified_at }}</td>
+          <td>
+            <form method="post" action="/admin/models/{{ m.name }}/delete"
+                  onsubmit="return confirm('Delete {{ m.name }}?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button>Delete</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </section>
+
+  <section>
+    <h2>Currently loaded</h2>
+    {% if not running %}<p>Nothing loaded.</p>{% else %}
+    <ul>{% for m in running %}<li>{{ m.name }}</li>{% endfor %}</ul>
+    {% endif %}
+  </section>
+</main>
+
+<script>
+const form = document.getElementById('pull-form');
+const out = document.getElementById('pull-progress');
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  out.hidden = false;
+  out.textContent = 'starting…';
+  const fd = new FormData(form);
+  const start = await fetch('/admin/models/pull', { method: 'POST', body: fd });
+  const { job_id } = await start.json();
+  while (true) {
+    await new Promise(r => setTimeout(r, 2000));
+    const r = await fetch('/admin/models/pull/' + job_id);
+    if (!r.ok) { out.textContent = 'lost job'; break; }
+    const j = await r.json();
+    out.textContent = JSON.stringify(j, null, 2);
+    if (j.status === 'success' || j.status === 'error') {
+      if (j.status === 'success') setTimeout(() => location.reload(), 800);
+      break;
+    }
+  }
+});
+</script>
+{% endblock %}

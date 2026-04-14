@@ -1,6 +1,9 @@
 """Admin UI routes (session-authenticated)."""
 from __future__ import annotations
 
+import asyncio
+import json
+import uuid
 from datetime import datetime, timezone
 
 import httpx
@@ -154,3 +157,169 @@ async def keys_delete(
     await _check_csrf(request, user["id"], csrf_token)
     await request.app.state.db.delete_api_key(key_id)
     return RedirectResponse("/admin/keys", status_code=303)
+
+
+@router.get("/models", response_class=HTMLResponse)
+async def models_page(
+    request: Request,
+    cori_session: str | None = Cookie(
+        default=None, alias=SESSION_COOKIE_NAME
+    ),
+):
+    user = await _require_admin(request, cori_session)
+    csrf = issue_csrf_token(
+        secret=request.app.state.session_secret, user_id=user["id"]
+    )
+    tags = {"models": []}
+    running = {"models": []}
+    try:
+        async with httpx.AsyncClient(timeout=10) as c:
+            tr = await c.get(f"{OLLAMA_BASE_URL}/api/tags")
+            if tr.status_code == 200:
+                tags = tr.json()
+            pr = await c.get(f"{OLLAMA_BASE_URL}/api/ps")
+            if pr.status_code == 200:
+                running = pr.json()
+    except Exception:
+        pass
+    return request.app.state.templates.TemplateResponse(
+        request,
+        "admin/models.html",
+        {
+            "models": tags.get("models", []),
+            "running": running.get("models", []),
+            "csrf_token": csrf,
+        },
+    )
+
+
+def _pull_jobs(app):
+    if not hasattr(app.state, "pull_jobs"):
+        app.state.pull_jobs = {}
+    return app.state.pull_jobs
+
+
+async def _run_pull(app, job_id: str, name: str):
+    jobs = _pull_jobs(app)
+    jobs[job_id] = {"status": "running", "progress": None, "error": None}
+    try:
+        async with httpx.AsyncClient(timeout=None) as c:
+            async with c.stream(
+                "POST",
+                f"{OLLAMA_BASE_URL}/api/pull",
+                json={"name": name, "stream": True},
+            ) as r:
+                async for line in r.aiter_lines():
+                    if not line.strip():
+                        continue
+                    try:
+                        chunk = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    jobs[job_id]["progress"] = chunk
+                    if chunk.get("status") == "success":
+                        jobs[job_id]["status"] = "success"
+                        return
+    except Exception as exc:
+        jobs[job_id]["status"] = "error"
+        jobs[job_id]["error"] = str(exc)
+        return
+    jobs[job_id]["status"] = "success"
+
+
+@router.post("/models/pull")
+async def models_pull_start(
+    request: Request,
+    name: str = Form(""),
+    csrf_token: str = Form(""),
+    cori_session: str | None = Cookie(
+        default=None, alias=SESSION_COOKIE_NAME
+    ),
+):
+    user = await _require_admin(request, cori_session)
+    await _check_csrf(request, user["id"], csrf_token)
+    job_id = uuid.uuid4().hex
+    asyncio.create_task(_run_pull(request.app, job_id, name))
+    return {"job_id": job_id}
+
+
+@router.get("/models/pull/{job_id}")
+async def models_pull_status(
+    job_id: str,
+    request: Request,
+    cori_session: str | None = Cookie(
+        default=None, alias=SESSION_COOKIE_NAME
+    ),
+):
+    await _require_admin(request, cori_session)
+    job = _pull_jobs(request.app).get(job_id)
+    if job is None:
+        raise HTTPException(status_code=404)
+    return job
+
+
+@router.post("/models/{name:path}/delete")
+async def models_delete(
+    name: str,
+    request: Request,
+    csrf_token: str = Form(""),
+    cori_session: str | None = Cookie(
+        default=None, alias=SESSION_COOKIE_NAME
+    ),
+):
+    user = await _require_admin(request, cori_session)
+    await _check_csrf(request, user["id"], csrf_token)
+    async with httpx.AsyncClient(timeout=30) as c:
+        await c.request(
+            "DELETE", f"{OLLAMA_BASE_URL}/api/delete",
+            json={"name": name},
+        )
+    return RedirectResponse("/admin/models", status_code=303)
+
+
+@router.get("/config", response_class=HTMLResponse)
+async def config_page(
+    request: Request,
+    cori_session: str | None = Cookie(
+        default=None, alias=SESSION_COOKIE_NAME
+    ),
+):
+    user = await _require_admin(request, cori_session)
+    db = request.app.state.db
+    settings = await request.app.state.settings.resolved(db)
+    csrf = issue_csrf_token(
+        secret=request.app.state.session_secret, user_id=user["id"]
+    )
+    return request.app.state.templates.TemplateResponse(
+        request,
+        "admin/config.html",
+        {"settings": settings, "csrf_token": csrf},
+    )
+
+
+@router.post("/config")
+async def config_save(
+    request: Request,
+    csrf_token: str = Form(""),
+    shutdown_after_minutes: int = Form(15),
+    runpod_pod_id: str = Form(""),
+    runpod_api_key: str = Form(""),
+    cori_session: str | None = Cookie(
+        default=None, alias=SESSION_COOKIE_NAME
+    ),
+):
+    user = await _require_admin(request, cori_session)
+    await _check_csrf(request, user["id"], csrf_token)
+    db = request.app.state.db
+    await db.set_config_value(
+        "shutdown_after_minutes", str(max(shutdown_after_minutes, 0))
+    )
+    for key, value in (
+        ("runpod_pod_id", runpod_pod_id.strip()),
+        ("runpod_api_key", runpod_api_key.strip()),
+    ):
+        if value:
+            await db.set_config_value(key, value)
+        else:
+            await db.delete_config_value(key)
+    return RedirectResponse("/admin/config", status_code=303)
